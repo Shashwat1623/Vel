@@ -1,0 +1,71 @@
+.app-loader-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  background: var(--loader-bg, #f8fafc);
+}
+
+.app-loader-inline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.google-loader {
+  position: relative;
+  width: 48px;
+  height: 48px;
+}
+
+.google-loader span {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background-color: var(--loader-color, #3b82f6);
+  animation: google-move 1.6s cubic-bezier(0.6, 0, 0.4, 1) infinite;
+  opacity: 0.3;
+}
+
+.google-loader span:nth-child(1) {
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.google-loader span:nth-child(2) {
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  animation-delay: -0.4s;
+}
+
+.google-loader span:nth-child(3) {
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  animation-delay: -0.8s;
+}
+
+.google-loader span:nth-child(4) {
+  top: 50%;
+  left: 0;
+  transform: translateY(-50%);
+  animation-delay: -1.2s;
+}
+
+@keyframes google-move {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.3;
+  }
+  50% {
+    transform: translate(12px, 12px) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.6);
+    opacity: 0.3;
+  }
+}
