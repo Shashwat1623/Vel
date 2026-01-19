@@ -5,28 +5,22 @@ import { APP_GUARD } from '@nestjs/core';
 import { DrizzleModule } from './db/drizzle.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { AgentsModule } from './modules/agents/agents.module';
-import { SchemaModule } from './modules/schema/schema.module';
-import { EmbeddingsModule } from './modules/embeddings/embeddings.module';
-import { SensitivityModule } from './modules/sensitivity/sensitivity.module';
+
 import { AuditModule } from './modules/audit/audit.module';
-import { ExternalDbModule } from './modules/external-db/external-db.module';
 import { HealthModule } from './modules/health/health.module';
 import { LoggerMiddleware } from './common/middleware/logger.middleware';
 import { SeedModule } from './db/seeds/seed.module';
 import { ConversationsModule } from './modules/conversations/conversations.module';
 import { MessagesModule } from './modules/messages/messages.module';
-import { QueryExecutorModule } from './modules/query-executor/query-executor.module';
 import configuration from './config/configuration';
 
 import { RedisModule } from './modules/redis/redis.module';
 import { OrganizationsModule } from './modules/organizations/organizations.module';
 import { UsersModule } from './modules/users/users.module';
 import { EmailModule } from './modules/email/email.module';
-import { WorkflowsModule } from './modules/workflows/workflows.module';
-import { NodeTypesModule } from './modules/node-types/node-types.module';
-import { ConnectorsModule } from './modules/connectors/connectors.module';
+
 import { KnowledgeModule } from './modules/knowledge/knowledge.module';
-import { ExportModule } from './modules/export/export.module';
+import { AgentTypesModule } from './modules/agent-types/agent-types.module';
 
 @Module({
   imports: [
@@ -44,27 +38,19 @@ import { ExportModule } from './modules/export/export.module';
       }]),
     }),
     DrizzleModule,
-    RedisModule, // NEW
+    RedisModule,
     EmailModule,
     AuthModule,
     AgentsModule,
-    SchemaModule,
-    EmbeddingsModule,
-    SensitivityModule,
     AuditModule,
-    ExternalDbModule,
     HealthModule,
     SeedModule,
     ConversationsModule,
     MessagesModule,
-    QueryExecutorModule,
     OrganizationsModule,
     UsersModule,
-    WorkflowsModule,
-    NodeTypesModule,
-    ConnectorsModule,
     KnowledgeModule,
-    ExportModule,
+    AgentTypesModule,
   ],
   providers: [
     {

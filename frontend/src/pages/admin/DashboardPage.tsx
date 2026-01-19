@@ -1,6 +1,9 @@
 import { LayoutDashboard } from 'lucide-react'
+import { useAuthStore } from '@/store/auth'
 
 export default function DashboardPage() {
+    const { user } = useAuthStore()
+
     return (
         <div className="p-6">
             <div className="flex items-center gap-3 mb-6">
@@ -13,7 +16,9 @@ export default function DashboardPage() {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div className="card p-6 border-l-4 border-l-primary-500">
-                    <h3 className="text-lg font-semibold mb-2 text-slate-900 dark:text-white">Welcome, Super Admin</h3>
+                    <h3 className="text-lg font-semibold mb-2 text-slate-900 dark:text-white">
+                        Welcome, {user?.firstName || user?.email || 'User'}
+                    </h3>
                     <p className="text-slate-500">Select an option from the sidebar to manage organizations, audit logs, or system settings.</p>
                 </div>
             </div>

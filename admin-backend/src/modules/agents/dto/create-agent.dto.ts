@@ -1,105 +1,42 @@
-import { IsString, IsOptional, IsArray, IsBoolean, IsNumber, IsObject, ValidateNested, IsEnum, Min, Max } from 'class-validator';
-import { Type } from 'class-transformer';
+import { IsString, IsOptional, IsArray, IsBoolean, IsNumber, IsObject, IsEnum, Min, Max } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
-export class ExternalDbDto {
-  @ApiProperty({ enum: ['postgresql', 'mysql'], description: 'Database type' })
-  @IsEnum(['postgresql', 'mysql'])
-  dbType: 'postgresql' | 'mysql';
-
-  @ApiProperty({ example: 'localhost', description: 'Database host' })
-  @IsString()
-  host: string;
-
-  @ApiProperty({ example: 5432, description: 'Database port' })
-  @IsNumber()
-  @Min(1)
-  @Max(65535)
-  port: number;
-
-  @ApiProperty({ example: 'mydb', description: 'Database name' })
-  @IsString()
-  databaseName: string;
-
-  @ApiProperty({ example: 'dbuser', description: 'Database username' })
-  @IsString()
-  username: string;
-
-  @ApiProperty({ description: 'Database password' })
-  @IsString()
-  password: string;
-
-  @ApiPropertyOptional({ default: false, description: 'Enable SSL connection' })
-  @IsOptional()
-  @IsBoolean()
-  sslEnabled?: boolean;
-
-  @ApiPropertyOptional({ default: 5, description: 'Connection pool size' })
-  @IsOptional()
-  @IsNumber()
-  @Min(1)
-  @Max(50)
-  connectionPoolSize?: number;
-
-  @ApiPropertyOptional({ default: 5000, description: 'Connection timeout in milliseconds' })
-  @IsOptional()
-  @IsNumber()
-  @Min(1000)
-  @Max(60000)
-  connectionTimeoutMs?: number;
-
-  @ApiPropertyOptional({ type: [String], description: 'Schemas to include' })
-  @IsOptional()
-  @IsArray()
-  @IsString({ each: true })
-  schemaFilterInclude?: string[];
-
-  @ApiPropertyOptional({ type: [String], description: 'Schemas to exclude' })
-  @IsOptional()
-  @IsArray()
-  @IsString({ each: true })
-  schemaFilterExclude?: string[];
-}
-
 export class CreateAgentDto {
-  @ApiProperty({ example: 'Sales Analytics Agent', description: 'Agent name' })
+  @ApiProperty({ example: 'Sales Assistant', description: 'Agent name' })
   @IsString()
   name: string;
 
   @ApiPropertyOptional({ description: 'Agent description' })
   @IsOptional()
   @IsString()
+  @IsString()
   description?: string;
 
-  @ApiPropertyOptional({ type: [String], example: ['sales', 'analytics'], description: 'Tags for categorization' })
+  @ApiPropertyOptional({ description: 'Agent Type ID' })
+  @IsOptional()
+  @IsString()
+  agentTypeId?: string;
+
+  @ApiPropertyOptional({ enum: ['INTAKE', 'HELP_DESK', 'TRAINING'], default: 'INTAKE', description: 'Agent Type' })
+  @IsOptional()
+  @IsEnum(['INTAKE', 'HELP_DESK', 'TRAINING'])
+  type?: 'INTAKE' | 'HELP_DESK' | 'TRAINING';
+
+  @ApiPropertyOptional({ type: [String], example: ['sales', 'support'], description: 'Tags for categorization' })
   @IsOptional()
   @IsArray()
   @IsString({ each: true })
   tags?: string[];
 
-  @ApiPropertyOptional({ description: 'Custom dictionary for domain semantics' })
+  @ApiPropertyOptional({ description: 'Agent configuration (JSON)', default: {} })
   @IsOptional()
   @IsObject()
-  customDictionary?: Record<string, any>;
+  config?: Record<string, any>;
 
-  @ApiPropertyOptional({ description: 'Custom system prompt override' })
+  @ApiPropertyOptional({ description: 'Is agent published?', default: false })
   @IsOptional()
-  @IsString()
-  systemPromptOverride?: string;
-
-  @ApiPropertyOptional({ default: 1000, description: 'Maximum results limit' })
-  @IsOptional()
-  @IsNumber()
-  @Min(1)
-  @Max(10000)
-  maxResultsLimit?: number;
-
-  @ApiPropertyOptional({ default: 30, description: 'Query timeout in seconds' })
-  @IsOptional()
-  @IsNumber()
-  @Min(5)
-  @Max(300)
-  timeoutSeconds?: number;
+  @IsBoolean()
+  published?: boolean;
 
   @ApiPropertyOptional({ enum: ['openai', 'anthropic'], default: 'openai', description: 'LLM provider' })
   @IsOptional()
@@ -117,21 +54,4 @@ export class CreateAgentDto {
   @Min(0)
   @Max(2)
   llmTemperature?: number;
-
-  @ApiPropertyOptional({ type: [String], description: 'List of disabled global sensitivity rule IDs' })
-  @IsOptional()
-  @IsArray()
-  @IsString({ each: true })
-  disabledSensitivityRules?: string[];
-
-  @ApiPropertyOptional({ default: false, description: 'Force static workflow execution' })
-  @IsOptional()
-  @IsBoolean()
-  isStatic?: boolean;
-
-  @ApiPropertyOptional({ type: ExternalDbDto, description: 'External database configuration' })
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => ExternalDbDto)
-  externalDb?: ExternalDbDto;
 }

@@ -4,25 +4,21 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   Plus,
   Search,
-  Database,
+  Bot,
   Trash2,
   Edit,
   CheckCircle,
   XCircle,
-  Activity,
-  Package
+  Activity
 } from 'lucide-react'
 
 import { format } from 'date-fns'
 import toast from 'react-hot-toast'
 import { agentsApi } from '@/services/api'
-import { ExportAgentModal } from '@/components/admin/ExportAgentModal'
 
 export default function AgentsPage() {
   const [search, setSearch] = useState('')
   const [showInactive, setShowInactive] = useState(false)
-  const [exportModalOpen, setExportModalOpen] = useState(false)
-  const [exportAgent, setExportAgent] = useState<{ id: string; name: string } | null>(null)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
 
@@ -53,17 +49,14 @@ export default function AgentsPage() {
     }
   }
 
-  const handleExport = (id: string, name: string) => {
-    setExportAgent({ id, name })
-    setExportModalOpen(true)
-  }
+
 
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold">Agents</h1>
-          <p className="text-slate-500 mt-1">Manage your AI query agents</p>
+          <p className="text-slate-500 mt-1">Manage your AI agents</p>
         </div>
         <Link to="/admin/agents/new" className="btn btn-primary">
           <Plus className="w-4 h-4 mr-2" />
@@ -105,7 +98,7 @@ export default function AgentsPage() {
         </div>
       ) : agents.length === 0 ? (
         <div className="card text-center py-12">
-          <Database className="w-12 h-12 mx-auto text-slate-300 mb-4" />
+          <Bot className="w-12 h-12 mx-auto text-slate-300 mb-4" />
           <h3 className="text-lg font-medium mb-2">No agents found</h3>
           <p className="text-slate-500 mb-4">Create your first agent to get started</p>
           <Link to="/admin/agents/new" className="btn btn-primary">
@@ -125,15 +118,15 @@ export default function AgentsPage() {
                 <div className="flex-1">
                   <div className="flex items-center space-x-3">
                     <h3 className="text-lg font-semibold">{agent.name}</h3>
-                    {agent.isActive ? (
+                    {agent.published ? (
                       <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300">
                         <CheckCircle className="w-3 h-3 mr-1" />
-                        Active
+                        Published
                       </span>
                     ) : (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300">
                         <XCircle className="w-3 h-3 mr-1" />
-                        Inactive
+                        Draft
                       </span>
                     )}
                   </div>
@@ -143,8 +136,8 @@ export default function AgentsPage() {
 
                   <div className="flex items-center space-x-6 mt-3 text-sm text-slate-500">
                     <span className="flex items-center">
-                      <Database className="w-4 h-4 mr-1" />
-                      {agent.dbType || 'Not configured'}
+                      <Bot className="w-4 h-4 mr-1" />
+                      {agent.type || 'INTAKE'}
                     </span>
                     <span className="flex items-center">
                       <Activity className="w-4 h-4 mr-1" />
@@ -159,13 +152,7 @@ export default function AgentsPage() {
                 </div>
 
                 <div className="flex items-center space-x-2" onClick={(e) => e.stopPropagation()}>
-                  <button
-                    onClick={() => handleExport(agent.id, agent.name)}
-                    className="btn btn-ghost p-2 text-primary-600 hover:text-primary-700 hover:bg-primary-50 dark:hover:bg-primary-900/20"
-                    title="Export Agent"
-                  >
-                    <Package className="w-4 h-4" />
-                  </button>
+
                   <Link
                     to={`/admin/agents/${agent.id}`}
                     className="btn btn-ghost p-2"
@@ -185,18 +172,7 @@ export default function AgentsPage() {
         </div>
       )}
 
-      {/* Export Modal */}
-      {exportAgent && (
-        <ExportAgentModal
-          agentId={exportAgent.id}
-          agentName={exportAgent.name}
-          isOpen={exportModalOpen}
-          onClose={() => {
-            setExportModalOpen(false)
-            setExportAgent(null)
-          }}
-        />
-      )}
+
     </div>
   )
 }

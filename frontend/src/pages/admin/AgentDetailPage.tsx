@@ -1,43 +1,34 @@
-import { useState, useEffect, useMemo } from 'react'
-import { useParams, useNavigate, useLocation } from 'react-router-dom'
+import { useState, useEffect } from 'react'
+import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import {
-  Database,
-  RefreshCw,
   Loader2,
-  Table,
-  Zap,
   Save,
+  Bot,
+  Settings,
+  Key,
+  Sliders,
+  CheckCircle,
+  XCircle
 } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { agentsApi, schemaApi, embeddingsApi } from '@/services/api'
-import AgentSensitivitySettings from './components/AgentSensitivitySettings'
+import { agentsApi, agentTypesApi, organizationsApi } from '@/services/api'
 import { ApiKeysManagement } from '@/components/agent/ApiKeysManagement'
-import { WorkflowTab } from '@/components/workflow'
+import { useAuthStore } from '@/store/auth'
+
 
 interface AgentForm {
   name: string
   description: string
   tags: string
-  isActive: boolean
-  maxResultsLimit: number
-  timeoutSeconds: number
-  systemPromptOverride: string
+  agentTypeId: string // New field
+  type: string // Kept for backward compat or derived from agentTypeId
+  published: boolean
+  config: string
   llmProvider: 'openai' | 'anthropic'
   llmModel: string
   llmTemperature: number
-  externalDb: {
-    dbType: 'postgresql' | 'mysql'
-    host: string
-    port: number
-    databaseName: string
-    username: string
-    password: string
-    sslEnabled: boolean
-  }
-  disabledSensitivityRules: string[]
-  isStatic: boolean
 }
 
 const LLM_MODELS = {
@@ -47,44 +38,63 @@ const LLM_MODELS = {
     'gpt-4-turbo',
     'gpt-4-turbo-preview',
     'gpt-4',
-    'gpt-4-0125-preview',
-    'gpt-3.5-turbo',
-    'gpt-3.5-turbo-16k',
-    'o1-preview',
-    'o1-mini'
+    'gpt-3.5-turbo'
   ],
   anthropic: [
     'claude-3-5-sonnet-20241022',
     'claude-3-5-haiku-20241022',
     'claude-3-opus-20240229',
-    'claude-3-sonnet-20240229',
-    'claude-3-haiku-20240307'
+    'claude-3-sonnet-20240229'
   ]
 }
+
+
 
 export default function AgentDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const location = useLocation()
   const queryClient = useQueryClient()
   const isNew = id === 'new'
+  const [activeTab, setActiveTab] = useState<'general' | 'configuration' | 'llm' | 'api_keys'>('general')
 
-  const [activeTab, setActiveTab] = useState<'general' | 'database' | 'sensitivity' | 'advanced' | 'embedding' | 'workflow'>('general')
+  const { user } = useAuthStore() // Get current user (and their org info)
 
-  // URL Parameter Handling
-  const queryParams = useMemo(() => new URLSearchParams(location.search), [location.search])
+  const { data: agentTypesData } = useQuery({
+    queryKey: ['agent-types-active'],
+    queryFn: () => agentTypesApi.listActive(),
+  })
 
-  useEffect(() => {
-    const tabParam = queryParams.get('tab')
-    if (tabParam === 'workflow') {
-      setActiveTab('workflow')
-    }
-  }, [queryParams])
+  // Filter types based on org
+  // If user is super_admin, show all.
+  // If user.organization.allowedAgentTypes is present and non-empty, filter.
+  // Else show all (or defaults).
+  const allActiveTypes = agentTypesData?.data || []
 
-  const [testingConnection, setTestingConnection] = useState(false)
-  const [refreshingSchema, setRefreshingSchema] = useState(false)
-  const [generatingEmbeddings, setGeneratingEmbeddings] = useState(false)
+  // Fetch current organization to get permitted agent types
+  const { data: currentOrg } = useQuery({
+    queryKey: ['organization', user?.organizationId],
+    queryFn: () => organizationsApi.get(user?.organizationId!),
+    enabled: !!user?.organizationId, // Enable for all users with an org ID
+  })
 
+  const allowedTypes = currentOrg?.data?.allowedAgentTypes || []
+
+  // Debugging logs
+  console.log('User Role:', user?.role)
+  console.log('Org ID:', user?.organizationId)
+  console.log('Allowed Types:', allowedTypes)
+  console.log('All Active Types:', allActiveTypes)
+
+  const filteredAgentTypes = allActiveTypes.filter((t: any) => {
+    // If no specific types are allowed (empty list), allow all.
+    // This also handles the case where user has no organization (e.g. global super admin).
+    if (!allowedTypes || allowedTypes.length === 0) return true
+
+    // Otherwise, check if the type is in the allowed list
+    return allowedTypes.includes(t.id)
+  })
+
+  // Fetch agent data if editing
   const { data: agent, isLoading } = useQuery({
     queryKey: ['agent', id],
     queryFn: () => agentsApi.get(id!),
@@ -93,29 +103,18 @@ export default function AgentDetailPage() {
 
   const agentData = agent?.data
 
-  const { register, handleSubmit, formState: { errors, dirtyFields }, watch, setValue, reset } = useForm<AgentForm>({
+  const { register, handleSubmit, formState: { errors }, reset, watch, setValue } = useForm<AgentForm>({
     defaultValues: {
       name: '',
       description: '',
       tags: '',
-      isActive: true,
-      maxResultsLimit: 1000,
-      timeoutSeconds: 30,
-      systemPromptOverride: '',
+      agentTypeId: '',
+      type: 'INTAKE',
+      published: false,
+      config: '{}',
       llmProvider: 'openai',
       llmModel: 'gpt-4-turbo-preview',
       llmTemperature: 0,
-      disabledSensitivityRules: [],
-      isStatic: false,
-      externalDb: {
-        dbType: 'postgresql',
-        host: 'localhost',
-        port: 5432,
-        databaseName: '',
-        username: '',
-        password: '',
-        sslEnabled: false,
-      },
     },
   })
 
@@ -126,30 +125,16 @@ export default function AgentDetailPage() {
         name: agentData.name || '',
         description: agentData.description || '',
         tags: agentData.tags?.join(', ') || '',
-        isActive: agentData.isActive ?? true,
-        maxResultsLimit: agentData.maxResultsLimit || 1000,
-        timeoutSeconds: agentData.timeoutSeconds || 30,
-        systemPromptOverride: agentData.systemPromptOverride || '',
-        llmProvider: agentData.llmProvider as any || 'openai',
+        agentTypeId: agentData.agentTypeId || '',
+        type: agentData.type || 'INTAKE', // Still keeping for legacy display if needed
+        published: agentData.published || false,
+        config: JSON.stringify(agentData.config || {}, null, 2),
+        llmProvider: agentData.llmProvider || 'openai',
         llmModel: agentData.llmModel || 'gpt-4-turbo-preview',
         llmTemperature: agentData.llmTemperature || 0,
-        disabledSensitivityRules: agentData.disabledSensitivityRules || [],
-        isStatic: agentData.isStatic ?? false,
-        externalDb: {
-          dbType: (agentData.externalDb?.dbType as any) || 'postgresql',
-          host: agentData.externalDb?.host || 'localhost',
-          port: agentData.externalDb?.port || 5432,
-          databaseName: agentData.externalDb?.databaseName || '',
-          username: agentData.externalDb?.username || '',
-          password: '',
-          sslEnabled: agentData.externalDb?.sslEnabled || false,
-        },
       })
     }
   }, [agentData, reset])
-
-
-
 
   const saveMutation = useMutation({
     mutationFn: (data: any) => isNew
@@ -162,9 +147,6 @@ export default function AgentDetailPage() {
       if (isNew) {
         navigate(`/admin/agents/${response.data.id}`)
       }
-      else {
-        navigate(`/admin/agents`)
-      }
     },
     onError: (error: any) => {
       toast.error(error.response?.data?.message || 'Failed to save agent')
@@ -172,72 +154,23 @@ export default function AgentDetailPage() {
   })
 
   const onSubmit = (data: AgentForm) => {
-    // Only include externalDb if it's dirty (modified) OR if it's a new agent
-    const shouldIncludeExternalDb = isNew || (dirtyFields.externalDb && Object.keys(dirtyFields.externalDb).length > 0)
-
-    const payload: any = {
-      ...data,
-      tags: data.tags ? data.tags.split(',').map(t => t.trim()).filter(Boolean) : [],
-      externalDb: shouldIncludeExternalDb ? {
-        ...data.externalDb,
-        password: data.externalDb.password || '',
-      } : undefined,
-    }
-
-    // Don't include isActive when creating a new agent
-    if (isNew) {
-      delete payload.isActive
-    }
-
-    saveMutation.mutate(payload)
-  }
-
-  const handleTestConnection = async () => {
-    if (!id || isNew) return
-
-    setTestingConnection(true)
     try {
-      const response = await agentsApi.testConnection(id)
-      if (response.data.success) {
-        toast.success(`Connection successful(${response.data.latencyMs}ms)`)
-      } else {
-        toast.error(response.data.message || 'Connection failed')
+      // Parse JSON config
+      const configObj = JSON.parse(data.config)
+
+      const payload = {
+        ...data,
+        tags: data.tags ? data.tags.split(',').map(t => t.trim()).filter(Boolean) : [],
+        config: configObj,
       }
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Connection test failed')
-    } finally {
-      setTestingConnection(false)
+
+      saveMutation.mutate(payload)
+    } catch (e) {
+      toast.error('Invalid JSON configuration')
     }
   }
 
-  const handleRefreshSchema = async () => {
-    if (!id || isNew) return
-
-    setRefreshingSchema(true)
-    try {
-      await schemaApi.refresh(id)
-      queryClient.invalidateQueries({ queryKey: ['agent', id] })
-      toast.success('Schema refreshed')
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Failed to refresh schema')
-    } finally {
-      setRefreshingSchema(false)
-    }
-  }
-
-  const handleGenerateEmbeddings = async () => {
-    if (!id || isNew) return
-
-    setGeneratingEmbeddings(true)
-    try {
-      const response = await embeddingsApi.generate(id)
-      toast.success(`Generated ${response.data.embeddingsGenerated} embeddings`)
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Failed to generate embeddings')
-    } finally {
-      setGeneratingEmbeddings(false)
-    }
-  }
+  const llmProvider = watch('llmProvider')
 
   if (!isNew && isLoading) {
     return (
@@ -257,39 +190,94 @@ export default function AgentDetailPage() {
           >
             ← Back to Agents
           </button>
-          <h1 className="text-3xl font-bold">{isNew ? 'Create Agent' : 'Edit Agent'}</h1>
+          <div className="flex items-center gap-3">
+            <h1 className="text-3xl font-bold">{isNew ? 'Create Agent' : 'Edit Agent'}</h1>
+            {!isNew && (
+              agentData?.published ? (
+                <span className="flex items-center gap-1 text-sm font-medium text-green-600 bg-green-50 px-2 py-1 rounded-full">
+                  <CheckCircle className="w-3 h-3" /> Published
+                </span>
+              ) : (
+                <span className="flex items-center gap-1 text-sm font-medium text-slate-500 bg-slate-100 px-2 py-1 rounded-full">
+                  <XCircle className="w-3 h-3" /> Draft
+                </span>
+              )
+            )}
+          </div>
         </div>
-      </div >
+      </div>
 
       {/* Tabs */}
-      < div className="border-b mb-6" >
-        <div className="flex gap-6">
-          {['general', 'database', 'workflow', 'sensitivity', 'advanced', 'embedding'].map((tab) => (
+      <div className="border-b mb-6 overflow-x-auto">
+        <div className="flex gap-6 min-w-max">
+          {[
+            { id: 'general', label: 'General', icon: Bot },
+            { id: 'configuration', label: 'Configuration', icon: Settings },
+            { id: 'llm', label: 'LLM Settings', icon: Sliders },
+            { id: 'api_keys', label: 'API Keys', icon: Key },
+          ].map((tab) => (
             <button
-              key={tab}
-              onClick={() => setActiveTab(tab as any)}
-              className={`pb-3 px-1 text-sm font-medium border-b-2 transition-colors ${activeTab === tab
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id as any)}
+              className={`pb-3 px-1 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 ${activeTab === tab.id
                 ? 'border-primary-600 text-primary-600'
                 : 'border-transparent text-slate-500 hover:text-slate-700'
                 }`}
             >
-              {tab.charAt(0).toUpperCase() + tab.slice(1)}
+              <tab.icon className="w-4 h-4" />
+              {tab.label}
             </button>
           ))}
         </div>
-      </div >
+      </div>
 
       <form onSubmit={handleSubmit(onSubmit)}>
-        {activeTab !== 'workflow' && (
+        {(
           <div className="card">
             {activeTab === 'general' && (
               <div className="space-y-6">
+                <div>
+                  <label className="block text-sm font-medium mb-1">Agent Type *</label>
+                  {filteredAgentTypes.length === 0 ? (
+                    <div className="text-sm text-slate-500 mb-2">
+                      No active agent types found. <a href="/admin/agent-types" className="text-primary-600 underline">Create one first.</a>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      {filteredAgentTypes.map((t: any) => (
+                        <label key={t.id} className={`
+                                relative flex flex-col p-4 cursor-pointer rounded-lg border-2 transition-all
+                                ${watch('agentTypeId') === t.id ? 'border-primary-600 bg-primary-50 dark:bg-primary-900/20' : 'border-slate-200 hover:border-slate-300'}
+                            `}>
+                          <input
+                            type="radio"
+                            value={t.id}
+                            {...register('agentTypeId', {
+                              required: 'Agent Type is required',
+                              onChange: () => {
+                                // Optionally sync specific type logic if needed, 
+                                // for now just setting the ID is enough. 
+                                // Also set legacy 'type' code for compatibility?
+                                setValue('type', t.code)
+                              }
+                            })}
+                            className="sr-only"
+                          />
+                          <span className="font-semibold text-slate-900 dark:text-white mb-1">{t.name}</span>
+                          <span className="text-xs text-slate-500">{t.description || t.code}</span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                  {errors.agentTypeId && <p className="text-sm text-red-500 mt-1">{errors.agentTypeId.message}</p>}
+                </div>
+
                 <div>
                   <label className="block text-sm font-medium mb-1">Name *</label>
                   <input
                     {...register('name', { required: 'Name is required' })}
                     className="input"
-                    placeholder="Sales Analytics Agent"
+                    placeholder="My Agent"
                   />
                   {errors.name && (
                     <p className="text-sm text-red-500 mt-1">{errors.name.message}</p>
@@ -310,292 +298,104 @@ export default function AgentDetailPage() {
                   <input
                     {...register('tags')}
                     className="input"
-                    placeholder="sales, analytics, reports (comma separated)"
+                    placeholder="support, hr, internal (comma separated)"
                   />
                 </div>
 
-                {!isNew && (
-                  <div>
-                    <label className="flex items-center space-x-2 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        {...register('isActive')}
-                        className="rounded border-slate-300"
-                      />
-                      <span className="text-sm font-medium">Active</span>
-                    </label>
-                  </div>
-                )}
-
-                <div>
+                <div className="flex items-center gap-4 pt-4 border-t">
                   <label className="flex items-center space-x-2 cursor-pointer">
                     <input
                       type="checkbox"
-                      {...register('isStatic')}
-                      className="rounded border-slate-300"
+                      {...register('published')}
+                      className="rounded border-slate-300 w-4 h-4 text-primary-600"
                     />
-                    <div className="flex flex-col">
-                      <span className="text-sm font-medium">Is Static Workflow</span>
-                      <span className="text-xs text-slate-500">Force execution of the static query pipeline instead of dynamic workflows</span>
+                    <div>
+                      <span className="block text-sm font-medium">Published</span>
+                      <span className="block text-xs text-slate-500">Visible to users in the platform</span>
                     </div>
                   </label>
                 </div>
               </div>
             )}
 
-            {activeTab === 'database' && (
+            {activeTab === 'configuration' && (
+              <div className="space-y-6">
+                <div>
+                  <label className="block text-sm font-medium mb-1">Agent Configuration (JSON)</label>
+                  <p className="text-xs text-slate-500 mb-2">Define agent-specific parameters and settings.</p>
+                  <textarea
+                    {...register('config')}
+                    className="input font-mono text-sm min-h-[400px]"
+                    placeholder="{}"
+                  />
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'llm' && (
               <div className="space-y-6">
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium mb-1">Database Type</label>
-                    <select {...register('externalDb.dbType')} className="input">
-                      <option value="postgresql">PostgreSQL</option>
-                      <option value="mysql">MySQL</option>
+                    <label className="block text-sm font-medium mb-1">LLM Provider</label>
+                    <select {...register('llmProvider')} className="input">
+                      <option value="openai">OpenAI</option>
+                      <option value="anthropic">Anthropic</option>
                     </select>
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium mb-1">Host</label>
-                    <input
-                      {...register('externalDb.host')}
-                      className="input"
-                      placeholder="localhost"
-                    />
+                    <label className="block text-sm font-medium mb-1">Model</label>
+                    <select {...register('llmModel')} className="input">
+                      {(LLM_MODELS[llmProvider] || []).map((model: string) => (
+                        <option key={model} value={model}>{model}</option>
+                      ))}
+                    </select>
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium mb-1">Port</label>
-                    <input
-                      type="number"
-                      {...register('externalDb.port', { valueAsNumber: true })}
-                      className="input"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium mb-1">Database Name</label>
-                    <input
-                      {...register('externalDb.databaseName')}
-                      className="input"
-                      placeholder="mydb"
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium mb-1">Username</label>
-                    <input
-                      {...register('externalDb.username')}
-                      className="input"
-                      placeholder="dbuser"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium mb-1">Password</label>
-                    <input
-                      type="password"
-                      {...register('externalDb.password')}
-                      className="input"
-                      placeholder={isNew ? 'Enter password' : 'Leave blank to keep existing'}
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="flex items-center space-x-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      {...register('externalDb.sslEnabled')}
-                      className="rounded border-slate-300"
-                    />
-                    <span className="text-sm font-medium">Enable SSL</span>
-                  </label>
-                </div>
-
-                {!isNew && (
-                  <div className="flex items-center space-x-4 pt-4 border-t">
-                    <button
-                      type="button"
-                      onClick={handleTestConnection}
-                      disabled={testingConnection}
-                      className="btn btn-secondary"
-                    >
-                      {testingConnection ? (
-                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      ) : (
-                        <Database className="w-4 h-4 mr-2" />
-                      )}
-                      Test Connection
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={handleRefreshSchema}
-                      disabled={refreshingSchema}
-                      className="btn btn-secondary"
-                    >
-                      {refreshingSchema ? (
-                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      ) : (
-                        <RefreshCw className="w-4 h-4 mr-2" />
-                      )}
-                      Refresh Schema
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={handleGenerateEmbeddings}
-                      disabled={generatingEmbeddings}
-                      className="btn btn-secondary"
-                    >
-                      {generatingEmbeddings ? (
-                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      ) : (
-                        <Zap className="w-4 h-4 mr-2" />
-                      )}
-                      Generate Embeddings
-                    </button>
-                    <button
-                      onClick={() => navigate(`/admin/agents/${id}/schema`)}
-                      className="text-blue-600 hover:text-blue-700 text-sm flex items-center gap-1"
-                    >
-                      <Table className="w-4 h-4" />
-                      View Full Schema
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {activeTab === 'sensitivity' && !isNew && (
-              <AgentSensitivitySettings
-                agentId={id!}
-                disabledRules={watch('disabledSensitivityRules')}
-                onToggleRule={(ruleId, isEnabled) => {
-                  const current = watch('disabledSensitivityRules') || []
-                  if (isEnabled) {
-                    // If enabled, remove from disabled list
-                    setValue('disabledSensitivityRules', current.filter(id => id !== ruleId), { shouldDirty: true })
-                  } else {
-                    // If disabled, add to disabled list
-                    if (!current.includes(ruleId)) {
-                      setValue('disabledSensitivityRules', [...current, ruleId], { shouldDirty: true })
-                    }
-                  }
-                }}
-              />
-            )}
-
-            {activeTab === 'sensitivity' && isNew && (
-              <div className="p-8 text-center bg-slate-50 rounded-lg">
-                <p className="text-slate-500">Please save the agent first to configure sensitivity rules.</p>
-              </div>
-            )}
-
-            {activeTab === 'advanced' && (
-              <div className="space-y-6">
-                {/* LLM Configuration */}
-                <div className="border-b pb-6">
-                  <h3 className="text-lg font-semibold mb-4">LLM Configuration</h3>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-sm font-medium mb-1">LLM Provider</label>
-                      <select {...register('llmProvider')} className="input">
-                        <option value="openai">OpenAI</option>
-                        <option value="anthropic">Anthropic</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium mb-1">Model</label>
-                      <select {...register('llmModel')} className="input">
-                        {LLM_MODELS[(watch('llmProvider') || 'openai') as 'openai' | 'anthropic'].map((model: string) => (
-                          <option key={model} value={model}>{model}</option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium mb-1">
-                        Temperature (0-1)
-                        <span className="text-xs text-slate-500 ml-2">Controls randomness in responses</span>
-                      </label>
+                    <label className="block text-sm font-medium mb-1">
+                      Temperature (0-1)
+                    </label>
+                    <div className="flex items-center gap-4">
                       <input
-                        type="number"
-                        step="0.1"
+                        type="range"
                         min="0"
                         max="1"
-                        {...register('llmTemperature', {
-                          valueAsNumber: true,
-                          min: 0,
-                          max: 1
-                        })}
-                        className="input"
-                        placeholder="0.0"
+                        step="0.1"
+                        {...register('llmTemperature', { valueAsNumber: true })}
+                        className="flex-1"
                       />
-                      <p className="text-xs text-slate-500 mt-1">
-                        0 = More deterministic, 1 = More creative
-                      </p>
+                      <span className="w-12 text-center font-mono">
+                        {watch('llmTemperature')}
+                      </span>
                     </div>
+                    <p className="text-xs text-slate-500 mt-1">
+                      0 = More deterministic, 1 = More creative
+                    </p>
                   </div>
-                </div>
-
-                {/* Query Configuration */}
-                <div className="border-b pb-6">
-                  <h3 className="text-lg font-semibold mb-4">Query Configuration</h3>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-sm font-medium mb-1">Max Results Limit</label>
-                      <input
-                        type="number"
-                        {...register('maxResultsLimit', { valueAsNumber: true })}
-                        className="input"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium mb-1">Timeout (seconds)</label>
-                      <input
-                        type="number"
-                        {...register('timeoutSeconds', { valueAsNumber: true })}
-                        className="input"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* System Prompt */}
-                <div>
-                  <label className="block text-sm font-medium mb-1">System Prompt Override</label>
-                  <textarea
-                    {...register('systemPromptOverride')}
-                    className="input min-h-[200px] font-mono text-sm"
-                    placeholder="Custom system prompt for this agent..."
-                  />
                 </div>
               </div>
             )}
 
-            {activeTab === 'embedding' && !isNew && (
+            {activeTab === 'api_keys' && !isNew && (
               <div className="space-y-8 p-6">
                 <ApiKeysManagement agentId={id!} />
               </div>
             )}
 
-            {activeTab === 'embedding' && isNew && (
-              <div className="p-8 text-center bg-slate-50 dark:bg-slate-800/50 rounded-lg border-2 border-dashed border-slate-200 dark:border-slate-700 m-6">
-                <p className="text-slate-500">Please save the agent first to manage API keys and embedding.</p>
+            {activeTab === 'api_keys' && isNew && (
+              <div className="p-8 text-center bg-slate-50 rounded-lg">
+                <p className="text-slate-500">Please save the agent first to manage API keys.</p>
               </div>
             )}
           </div>
         )}
 
-        {activeTab !== 'workflow' && (
+        {(
           <div className="flex justify-end space-x-4 mt-6">
             <button
               type="button"
-              onClick={() => navigate(-1)}
+              onClick={() => navigate('/admin/agents')}
               className="btn btn-secondary"
             >
               Cancel
@@ -616,21 +416,7 @@ export default function AgentDetailPage() {
         )}
       </form>
 
-      {/* Workflow Tab - Outside form to prevent form submission on button clicks */}
-      {activeTab === 'workflow' && !isNew && (
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm">
-          <WorkflowTab
-            agentId={id!}
-            initialWorkflowId={queryParams.get('workflowId') || undefined}
-          />
-        </div>
-      )}
 
-      {activeTab === 'workflow' && isNew && (
-        <div className="card p-8 text-center bg-slate-50 dark:bg-slate-800/50 rounded-lg border-2 border-dashed border-slate-200 dark:border-slate-700">
-          <p className="text-slate-500">Please save the agent first to manage workflows.</p>
-        </div>
-      )}
-    </div >
+    </div>
   )
 }

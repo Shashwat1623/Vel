@@ -1,74 +1,47 @@
-import { useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { useNavigate } from 'react-router-dom';
-import { Bot, Loader2, Mail, Sparkles } from 'lucide-react';
-import toast from 'react-hot-toast';
-import { authApi } from '@/services/api';
-import { useAuthStore } from '@/store/auth';
+import { useState, useEffect } from 'react'
+import { useForm } from 'react-hook-form'
+import { useNavigate } from 'react-router-dom'
+import { Bot, Loader2, Mail } from 'lucide-react'
+import toast from 'react-hot-toast'
+import { authApi } from '@/services/api'
+import { useAuthStore } from '@/store/auth'
 
 interface LoginForm {
-  email: string;
-  password: string;
+  email: string
+  password: string
 }
 
 export default function LoginPage() {
-  const [isLoading, setIsLoading] = useState(false);
-  const [isSent, setIsSent] = useState(false);
-  const { login } = useAuthStore();
-  const navigate = useNavigate();
-  const [link, setLink] = useState('');
+  const [isLoading, setIsLoading] = useState(false)
+  const [isSent, setIsSent] = useState(false)
+  const { isAuthenticated, user } = useAuthStore()
+  const navigate = useNavigate()
 
-  const {
-    register,
-    handleSubmit,
-    formState: { errors }
-  } = useForm<LoginForm>();
+  useEffect(() => {
+    if (isAuthenticated && user) {
+      if (user.role === 'super_admin') {
+        navigate('/admin/dashboard', { replace: true })
+      } else {
+        navigate('/chat', { replace: true })
+      }
+    }
+  }, [isAuthenticated, user, navigate])
+
+  const { register, handleSubmit, formState: { errors } } = useForm<LoginForm>()
 
   const onSubmit = async (data: LoginForm) => {
-    setIsLoading(true);
+    setIsLoading(true)
 
     try {
-      const res = await authApi.login(data.email);
-      setLink(res.data.message);
-      setIsSent(true);
-      toast.success('Magic link generated!');
+      await authApi.login(data.email)
+      setIsSent(true)
+      toast.success('Magic link generated!')
     } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Login failed');
+      toast.error(error.response?.data?.message || 'Login failed')
     } finally {
-      setIsLoading(false);
+      setIsLoading(false)
     }
-  };
-
-  const handleVerifyMagicLink = async () => {
-    try {
-      if (!link) return;
-
-      // Extract token from link
-      const token = link.split('token=')[1];
-      if (!token) {
-        toast.error('Invalid magic link');
-        return;
-      }
-
-      setIsLoading(true);
-      const res = await authApi.verify(token);
-      const { user: userData, accessToken, refreshToken } = res.data;
-
-      login(userData, accessToken, refreshToken);
-      toast.success('Successfully verified!');
-
-      if (userData.role === 'super_admin') {
-        navigate('/admin/dashboard', { replace: true });
-      } else {
-        navigate('/chat', { replace: true });
-      }
-
-      // Navigation will happen via the useEffect
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Verification failed');
-      setIsLoading(false);
-    }
-  };
+  }
 
   if (isSent) {
     return (
@@ -86,40 +59,19 @@ export default function LoginPage() {
               </p>
             </div>
 
-            <p className="text-slate-500 dark:text-slate-400 text-sm mb-4">This link will expire in 15 minutes.</p>
+            <p className="text-slate-500 dark:text-slate-400 text-sm mb-4">
+              This link will expire in 15 minutes.
+            </p>
 
-            {isSent && link && (
-              <div className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
-                <button
-                  onClick={handleVerifyMagicLink}
-                  disabled={isLoading}
-                  className="btn btn-outline btn-sm w-full gap-2 group"
-                >
-                  <Sparkles className="w-6 h-6 text-amber-500 group-hover:text-amber-600 transition-colors" />
-                  {isLoading ? (
-                    <>
-                      <Loader2 className="w-3 h-3 animate-spin" />
-                      Verifying...
-                    </>
-                  ) : (
-                    'Magic Link Click'
-                  )}
-                </button>
-              </div>
-            )}
-
-            <button
-              onClick={() => {
-                setIsSent(false);
-              }}
-              className="mt-2 text-primary-600 hover:text-primary-700"
-            >
+            <button onClick={() => {
+              setIsSent(false)
+            }} className="mt-2 text-primary-600 hover:text-primary-700">
               Back to login
             </button>
           </div>
         </div>
       </div>
-    );
+    )
   }
 
   return (
@@ -130,13 +82,19 @@ export default function LoginPage() {
             <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary-100 dark:bg-primary-900 mb-4">
               <Bot className="w-8 h-8 text-primary-600 dark:text-primary-400" />
             </div>
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-white">AI Query Platform</h1>
-            <p className="text-slate-500 dark:text-slate-400 mt-2">Sign in with Magic Link</p>
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
+              AI Agent Platform
+            </h1>
+            <p className="text-slate-500 dark:text-slate-400 mt-2">
+              Sign in with Magic Link
+            </p>
           </div>
 
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Email</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Email
+              </label>
               <input
                 type="email"
                 {...register('email', {
@@ -149,10 +107,16 @@ export default function LoginPage() {
                 className="input"
                 placeholder="admin@platform.local"
               />
-              {errors.email && <p className="mt-1 text-sm text-red-500">{errors.email.message}</p>}
+              {errors.email && (
+                <p className="mt-1 text-sm text-red-500">{errors.email.message}</p>
+              )}
             </div>
 
-            <button type="submit" disabled={isLoading} className="btn btn-primary w-full">
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="btn btn-primary w-full"
+            >
               {isLoading ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
@@ -170,5 +134,5 @@ export default function LoginPage() {
         </div>
       </div>
     </div>
-  );
+  )
 }

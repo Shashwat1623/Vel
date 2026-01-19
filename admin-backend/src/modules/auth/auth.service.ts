@@ -1,10 +1,4 @@
-import {
-  Injectable,
-  UnauthorizedException,
-  ConflictException,
-  Inject,
-  ForbiddenException,
-} from '@nestjs/common';
+import { Injectable, UnauthorizedException, ConflictException, Inject, ForbiddenException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { EmailService } from '../email/email.service';
@@ -13,13 +7,7 @@ import { eq, and, gt } from 'drizzle-orm';
 import { v4 as uuidv4 } from 'uuid';
 import * as crypto from 'crypto';
 import { DRIZZLE, DrizzleDB } from '../../db/drizzle.module';
-import {
-  adminUsers,
-  refreshTokens,
-  magicLinks,
-  agentApiKeys,
-  agents,
-} from '../../db/schema';
+import { adminUsers, refreshTokens, magicLinks, agentApiKeys, agents } from '../../db/schema';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { TokenResponseDto } from './dto/token-response.dto';
@@ -49,9 +37,9 @@ export class AuthService {
     private configService: ConfigService,
     private agentApiKeysService: AgentApiKeysService,
     private emailService: EmailService,
-  ) {}
+  ) { }
 
-  async sendMagicLink(email: string): Promise<string> {
+  async sendMagicLink(email: string): Promise<void> {
     const users = await this.db
       .select()
       .from(adminUsers)
@@ -79,13 +67,22 @@ export class AuthService {
     });
     const frontendUrl = this.configService.get<string>('frontendUrl');
     const link = `${frontendUrl}/verify?token=${token}`;
+
+    // Log for local dev
+    console.log('=================================================');
+    console.log('MAGIC LINK LOGIN URL:');
     console.log(link);
-    return link;
-    // await this.emailService.sendMagicLink({
-    //   email,
-    //   link,
-    //   userName: user.firstName || user.email,
-    // });
+    console.log('=================================================');
+
+    try {
+      await this.emailService.sendMagicLink({
+        email,
+        link,
+        userName: user.firstName || user.email,
+      });
+    } catch (error) {
+      console.warn('Failed to send magic link email (check SMTP config). This is expected in dev if not configured.', error.message);
+    }
   }
 
   async verifyMagicLink(token: string): Promise<TokenResponseDto> {
@@ -131,11 +128,7 @@ export class AuthService {
     // Update Last Login
     await this.db
       .update(adminUsers)
-      .set({
-        lastLoginAt: new Date(),
-        failedLoginAttempts: 0,
-        lockedUntil: null,
-      })
+      .set({ lastLoginAt: new Date(), failedLoginAttempts: 0, lockedUntil: null })
       .where(eq(adminUsers.id, user.id));
 
     const { passwordHash, ...userWithoutPassword } = user;
@@ -143,17 +136,13 @@ export class AuthService {
   }
 
   async login(loginDto: LoginDto): Promise<{ message: string }> {
-    return { message: await this.sendMagicLink(loginDto.email) };
-    // return {
-    //   message:
-    //     'If your email is registered, you will receive a magic link shortly.',
-    // };
+    await this.sendMagicLink(loginDto.email);
+    return {
+      message: 'If your email is registered, you will receive a magic link shortly.',
+    };
   }
 
-  async register(
-    registerDto: RegisterDto,
-    creatorRole?: string,
-  ): Promise<TokenResponseDto> {
+  async register(registerDto: RegisterDto, creatorRole?: string): Promise<TokenResponseDto> {
     if (registerDto.role !== 'viewer' && creatorRole !== 'super_admin') {
       throw new ForbiddenException('Only super admins can create admin users');
     }
@@ -168,10 +157,7 @@ export class AuthService {
       throw new ConflictException('Email already exists');
     }
 
-    const passwordHash = await bcrypt.hash(
-      registerDto.password,
-      this.SALT_ROUNDS,
-    );
+    const passwordHash = await bcrypt.hash(registerDto.password, this.SALT_ROUNDS);
 
     const newUsers = await this.db
       .insert(adminUsers)
@@ -201,8 +187,8 @@ export class AuthService {
         and(
           eq(refreshTokens.tokenHash, tokenHash),
           eq(refreshTokens.isRevoked, false),
-          gt(refreshTokens.expiresAt, new Date()),
-        ),
+          gt(refreshTokens.expiresAt, new Date())
+        )
       )
       .limit(1);
 
@@ -270,22 +256,12 @@ export class AuthService {
     return users[0];
   }
 
-  async exchangeApiKeyForToken(
-    apiKey: string,
-    agentId: string,
-    parentOrigin: string,
-  ): Promise<TokenResponseDto> {
+  async exchangeApiKeyForToken(apiKey: string, agentId: string, parentOrigin: string): Promise<TokenResponseDto> {
     // Find matching API key
-    const matchedKey = await this.agentApiKeysService.findByAgentAndKey(
-      agentId,
-      apiKey,
-      parentOrigin,
-    );
+    const matchedKey = await this.agentApiKeysService.findByAgentAndKey(agentId, apiKey, parentOrigin);
 
     if (!matchedKey) {
-      throw new UnauthorizedException(
-        'Invalid API key or the origin is not whitelisted!',
-      );
+      throw new UnauthorizedException('Invalid API key or the origin is not whitelisted!');
     }
 
     // Get agent info
@@ -340,10 +316,7 @@ export class AuthService {
     const refreshToken = uuidv4();
     const refreshTokenHash = await this.hashToken(refreshToken);
 
-    const refreshExpiration = this.configService.get<string>(
-      'jwt.refreshExpiration',
-      '7d',
-    );
+    const refreshExpiration = this.configService.get<string>('jwt.refreshExpiration', '7d');
     const expiresAt = this.calculateExpiration(refreshExpiration);
 
     await this.db.insert(refreshTokens).values({
@@ -356,9 +329,7 @@ export class AuthService {
       accessToken,
       refreshToken,
       tokenType: 'Bearer',
-      expiresIn: this.getExpirationSeconds(
-        this.configService.get<string>('jwt.expiration', '24h'),
-      ),
+      expiresIn: this.getExpirationSeconds(this.configService.get<string>('jwt.expiration', '24h')),
       user: {
         id: user.id,
         email: user.email,
@@ -381,9 +352,7 @@ export class AuthService {
     const updateData: any = { failedLoginAttempts: currentAttempts };
 
     if (currentAttempts >= this.MAX_LOGIN_ATTEMPTS) {
-      updateData.lockedUntil = new Date(
-        Date.now() + this.LOCK_DURATION_MINUTES * 60 * 1000,
-      );
+      updateData.lockedUntil = new Date(Date.now() + this.LOCK_DURATION_MINUTES * 60 * 1000);
     }
 
     await this.db
@@ -416,16 +385,11 @@ export class AuthService {
     const unit = match[2];
 
     switch (unit) {
-      case 's':
-        return value;
-      case 'm':
-        return value * 60;
-      case 'h':
-        return value * 3600;
-      case 'd':
-        return value * 86400;
-      default:
-        return 86400;
+      case 's': return value;
+      case 'm': return value * 60;
+      case 'h': return value * 3600;
+      case 'd': return value * 86400;
+      default: return 86400;
     }
   }
 }

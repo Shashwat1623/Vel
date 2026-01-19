@@ -1,4 +1,4 @@
-import { Injectable, Inject, NotFoundException } from '@nestjs/common';
+import { Injectable, Inject, NotFoundException, BadRequestException } from '@nestjs/common';
 import { CreateOrganizationDto } from './dto/create-organization.dto';
 import { UpdateOrganizationDto } from './dto/update-organization.dto';
 import { DRIZZLE, DrizzleDB } from '../../db/drizzle.module';
@@ -19,7 +19,7 @@ export class OrganizationsService {
     if (userId) {
       await this.auditService.log({
         userId,
-        organizationId: null, // Global action - only visible to Super Admin
+        organizationId: null,
         action: 'config_updated',
         resourceType: 'organization',
         resourceId: org.id,
@@ -55,7 +55,7 @@ export class OrganizationsService {
     if (userId) {
       await this.auditService.log({
         userId,
-        organizationId: null, // Global action - only visible to Super Admin
+        organizationId: null,
         action: 'config_updated',
         resourceType: 'organization',
         resourceId: id,
@@ -75,7 +75,7 @@ export class OrganizationsService {
     if (userId) {
       await this.auditService.log({
         userId,
-        organizationId: null, // Global action - only visible to Super Admin
+        organizationId: null,
         action: 'config_updated',
         resourceType: 'organization',
         resourceId: id,
@@ -84,5 +84,97 @@ export class OrganizationsService {
     }
 
     return org;
+  }
+
+  // SA-004: Suspend Organization
+  async suspend(id: string, reason: string, userId?: string) {
+    const org = await this.findOne(id);
+
+    if (org.status === 'suspended') {
+      throw new BadRequestException('Organization is already suspended');
+    }
+
+    const [updated] = await this.db.update(organizations)
+      .set({
+        status: 'suspended',
+        suspendedAt: new Date(),
+        suspendedReason: reason,
+        updatedAt: new Date(),
+      })
+      .where(eq(organizations.id, id))
+      .returning();
+
+    if (userId) {
+      await this.auditService.log({
+        userId,
+        organizationId: null,
+        action: 'config_updated',
+        resourceType: 'organization',
+        resourceId: id,
+        details: { action: 'suspended', reason },
+      });
+    }
+
+    return updated;
+  }
+
+  // SA-004: Reactivate Organization
+  async reactivate(id: string, userId?: string) {
+    const org = await this.findOne(id);
+
+    if (org.status !== 'suspended') {
+      throw new BadRequestException('Organization is not suspended');
+    }
+
+    const [updated] = await this.db.update(organizations)
+      .set({
+        status: 'active',
+        suspendedAt: null,
+        suspendedReason: null,
+        updatedAt: new Date(),
+      })
+      .where(eq(organizations.id, id))
+      .returning();
+
+    if (userId) {
+      await this.auditService.log({
+        userId,
+        organizationId: null,
+        action: 'config_updated',
+        resourceType: 'organization',
+        resourceId: id,
+        details: { action: 'reactivated' },
+      });
+    }
+
+    return updated;
+  }
+
+  // SA-002: Update Allowed Agent Types
+  async setAllowedAgentTypes(id: string, agentTypeIds: string[], userId?: string) {
+    const [updated] = await this.db.update(organizations)
+      .set({
+        allowedAgentTypes: agentTypeIds,
+        updatedAt: new Date(),
+      })
+      .where(eq(organizations.id, id))
+      .returning();
+
+    if (!updated) {
+      throw new NotFoundException(`Organization with ID ${id} not found`);
+    }
+
+    if (userId) {
+      await this.auditService.log({
+        userId,
+        organizationId: null,
+        action: 'config_updated',
+        resourceType: 'organization',
+        resourceId: id,
+        details: { action: 'updated_agent_types', types: agentTypeIds },
+      });
+    }
+
+    return updated;
   }
 }

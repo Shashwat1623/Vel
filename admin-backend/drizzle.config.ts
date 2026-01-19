@@ -5,8 +5,8 @@ export default defineConfig({
   out: './src/db/migrations',
   driver: 'pg',
   dbCredentials: {
-    connectionString: 'postgresql://postgres:postgres@127.0.0.1:5433/ai_query_platform',
+    connectionString: process.env.DATABASE_URL || 'postgresql://postgres:postgres@127.0.0.1:5435/ai_agent_platform',
   },
   verbose: true,
-  strict: true,
+  strict: false,
 });

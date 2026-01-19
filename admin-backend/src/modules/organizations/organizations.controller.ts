@@ -39,4 +39,30 @@ export class OrganizationsController {
   remove(@Param('id') id: string, @Request() req: any) {
     return this.organizationsService.remove(id, req.user.sub);
   }
+
+  // SA-004: Suspend Organization
+  @Post(':id/suspend')
+  suspend(
+    @Param('id') id: string,
+    @Body() body: { reason: string },
+    @Request() req: any,
+  ) {
+    return this.organizationsService.suspend(id, body.reason || 'No reason provided', req.user.sub);
+  }
+
+  // SA-004: Reactivate Organization
+  @Post(':id/reactivate')
+  reactivate(@Param('id') id: string, @Request() req: any) {
+    return this.organizationsService.reactivate(id, req.user.sub);
+  }
+
+  // SA-002: Set Allowed Agent Types
+  @Patch(':id/agent-types')
+  setAllowedAgentTypes(
+    @Param('id') id: string,
+    @Body() body: { agentTypeIds: string[] },
+    @Request() req: any,
+  ) {
+    return this.organizationsService.setAllowedAgentTypes(id, body.agentTypeIds, req.user.sub);
+  }
 }

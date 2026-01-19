@@ -4,104 +4,152 @@
 
 @layer base {
   :root {
-    --background: 255 255 255;
-    --foreground: 15 23 42;
-    --primary: 59 130 246;
-    --primary-foreground: 255 255 255;
-    --secondary: 241 245 249;
-    --secondary-foreground: 15 23 42;
-    --muted: 241 245 249;
-    --muted-foreground: 100 116 139;
-    --accent: 241 245 249;
-    --accent-foreground: 15 23 42;
-    --border: 226 232 240;
-    --input: 226 232 240;
-    --ring: 59 130 246;
+    /* Soft Modern - HSL Values (Slate + Indigo) */
+    --background: 210 40% 98%;
+    /* Slate-50 (Soft White) */
+    --foreground: 222 47% 11%;
+    /* Slate-900 */
+
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+
+    --primary: 239 84% 67%;
+    /* Indigo-500 */
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 210 40% 96.1%;
+    /* Slate-100 */
+    --secondary-foreground: 222 47% 11%;
+    /* Slate-900 */
+
+    --muted: 210 40% 96.1%;
+    --muted-foreground: 215 16% 47%;
+    /* Slate-500 */
+
+    --accent: 210 40% 96.1%;
+    --accent-foreground: 222 47% 11%;
+
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+
+    --border: 214 32% 91%;
+    /* Slate-200 */
+    --input: 214 32% 91%;
+    --ring: 239 84% 67%;
+    /* Indigo-500 */
+
+    --radius: 1rem;
+    /* Soft, rounded look */
   }
 
   .dark {
-    --background: 15 23 42;
-    --foreground: 248 250 252;
-    --primary: 96 165 250;
-    --primary-foreground: 15 23 42;
-    --secondary: 30 41 59;
-    --secondary-foreground: 248 250 252;
-    --muted: 30 41 59;
-    --muted-foreground: 148 163 184;
-    --accent: 30 41 59;
-    --accent-foreground: 248 250 252;
-    --border: 51 65 85;
-    --input: 51 65 85;
-    --ring: 96 165 250;
+    /* Deep Slate Mode */
+    --background: 222 47% 11%;
+    /* Slate-900 */
+    --foreground: 210 40% 98%;
+    /* Slate-50 */
+
+    --card: 217 33% 17%;
+    /* Slate-800 */
+    --card-foreground: 210 40% 98%;
+
+    --popover: 222 47% 11%;
+    --popover-foreground: 210 40% 98%;
+
+    --primary: 239 84% 67%;
+    /* Indigo-500 */
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 217 33% 17%;
+    /* Slate-800 */
+    --secondary-foreground: 210 40% 98%;
+
+    --muted: 217 33% 17%;
+    --muted-foreground: 215 20% 65%;
+    /* Slate-400 */
+
+    --accent: 217 33% 17%;
+    --accent-foreground: 210 40% 98%;
+
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 0 0% 98%;
+
+    --border: 217 33% 17%;
+    --input: 217 33% 17%;
+    --ring: 239 84% 67%;
   }
 }
 
 @layer base {
   * {
-    @apply border-slate-200 dark:border-slate-700;
+    @apply border-border;
   }
 
   body {
-    @apply bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100;
-    font-feature-settings:
-      'rlig' 1,
-      'calt' 1;
+    @apply bg-background text-foreground antialiased selection:bg-indigo-100 dark:selection:bg-indigo-900/30;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+}
+
+@layer utilities {
+  .glass-panel {
+    @apply bg-white/70 dark:bg-slate-900/70 backdrop-blur-xl border border-white/40 dark:border-slate-800/50 shadow-sm;
   }
 }
 
 @layer components {
   .btn {
-    @apply inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none;
+    @apply inline-flex items-center justify-center rounded-2xl px-5 py-2.5 text-sm font-medium transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none active:scale-[0.98] shadow-sm hover:shadow;
   }
 
   .btn-primary {
-    @apply bg-primary-600 text-white hover:bg-primary-700;
+    @apply bg-primary text-primary-foreground hover:bg-primary/90 hover:-translate-y-0.5 shadow-indigo-200 dark:shadow-none;
   }
 
   .btn-secondary {
-    @apply bg-slate-100 text-slate-900 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700;
+    @apply bg-white text-secondary-foreground hover:bg-slate-50 border border-slate-200 hover:border-slate-300 dark:bg-slate-800 dark:border-slate-700;
   }
 
   .btn-ghost {
-    @apply hover:bg-slate-100 dark:hover:bg-slate-800;
+    @apply hover:bg-slate-100 dark:hover:bg-slate-800 text-muted-foreground hover:text-foreground shadow-none hover:shadow-none;
   }
 
   .input {
-    @apply flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:placeholder:text-slate-500;
+    @apply flex h-11 w-full rounded-xl border border-input bg-white/50 px-4 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-primary disabled:cursor-not-allowed disabled:opacity-50 transition-all duration-200 hover:border-slate-300 dark:bg-slate-800/50 dark:hover:border-slate-600;
   }
 
   .card {
-    @apply rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900;
+    /* Increased padding to p-8 as requested */
+    @apply rounded-3xl border border-slate-100 bg-card text-card-foreground shadow-lg shadow-slate-200/50 p-8 transition-all duration-200 hover:shadow-xl hover:shadow-slate-200/60 dark:border-slate-800 dark:shadow-none;
   }
 }
 
-/* Custom scrollbar */
+/* Custom scrollbar - Soft & Round */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  @apply bg-slate-100 dark:bg-slate-800;
+  @apply bg-transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  @apply bg-slate-300 dark:bg-slate-600 rounded-full;
+  @apply bg-slate-200 dark:bg-slate-700 rounded-full border-[2px] border-solid border-transparent bg-clip-content;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  @apply bg-slate-400 dark:bg-slate-500;
+  @apply bg-slate-300 dark:bg-slate-600;
 }
 
-/* Markdown content */
+/* Markdown prose overrides */
 .markdown-content {
-  @apply prose prose-slate dark:prose-invert max-w-none;
+  @apply prose prose-slate dark:prose-invert max-w-none prose-headings:font-bold prose-headings:tracking-tight prose-a:text-primary prose-a:no-underline hover:prose-a:underline prose-img:rounded-2xl;
 }
 
 .markdown-content pre {
-  @apply bg-slate-900 dark:bg-slate-950 rounded-lg overflow-x-auto;
-}
-
-.markdown-content code {
-  @apply text-sm;
+  @apply bg-slate-900 dark:bg-black border border-slate-800 rounded-2xl shadow-lg;
 }

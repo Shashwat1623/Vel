@@ -94,7 +94,7 @@ export default function TableEditorModal({ table, onClose, onSave, isSaving }: T
                                     onChange={(e) => setFormData({ ...formData, adminDescription: e.target.value })}
                                     className="input text-sm w-full"
                                     rows={4}
-                                    placeholder="Add context for AI query generation (e.g., 'Contains user account information, use for authentication queries')"
+                                    placeholder="Add context for AI generation (e.g., 'Contains user account information, use for authentication queries')"
                                 />
                                 <p className="text-xs text-slate-500 mt-1">
                                     💡 Combined with DB comment and passed to AI for better query generation

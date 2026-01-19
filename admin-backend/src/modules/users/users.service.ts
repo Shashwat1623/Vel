@@ -1,4 +1,4 @@
-import { Injectable, Inject, NotFoundException, ConflictException, UnauthorizedException } from '@nestjs/common';
+import { Injectable, Inject, NotFoundException, ConflictException } from '@nestjs/common';
 import { eq, and } from 'drizzle-orm';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -11,8 +11,8 @@ import { AuthService } from '../auth/auth.service';
 export class UsersService {
   constructor(
     @Inject(DRIZZLE) private db: DrizzleDB,
-    private authService: AuthService
-  ) {}
+    private authService: AuthService,
+  ) { }
 
   async inviteUser(inviteUserDto: InviteUserDto, organizationId: string) {
     // Check if user exists
@@ -29,22 +29,19 @@ export class UsersService {
     }
 
     // Create new user
-    const newUsers = await this.db
-      .insert(adminUsers)
-      .values({
-        email: inviteUserDto.email.toLowerCase(),
-        organizationId,
-        role: inviteUserDto.role as 'admin' | 'viewer',
-        firstName: inviteUserDto.firstName,
-        lastName: inviteUserDto.lastName,
-        isActive: true,
-      })
-      .returning();
+    const newUsers = await this.db.insert(adminUsers).values({
+      email: inviteUserDto.email.toLowerCase(),
+      organizationId,
+      role: inviteUserDto.role as 'admin' | 'viewer',
+      firstName: inviteUserDto.firstName,
+      lastName: inviteUserDto.lastName,
+      isActive: true,
+    }).returning();
     userId = newUsers[0].id;
 
     // Send Invite (Magic Link)
-    const link = await this.authService.sendMagicLink(inviteUserDto.email);
-    return { message: 'Invitation sent successfully', link };
+    await this.authService.sendMagicLink(inviteUserDto.email);
+    return { message: 'Invitation sent successfully' };
   }
 
   async findAll(organizationId: string) {
@@ -79,30 +76,7 @@ export class UsersService {
       throw new NotFoundException(`User with ID ${id} not found`);
     }
 
-    const [updatedUser] = await this.db
-      .update(adminUsers)
-      .set({
-        ...updateUserDto,
-        updatedAt: new Date(),
-      })
-      .where(eq(adminUsers.id, id))
-      .returning();
-
-    return updatedUser;
-  }
-
-  async updateProfile(user: any, id: string, updateUserDto: UpdateUserDto) {
-    if (user.sub !== id) {
-      throw new UnauthorizedException('You are not authorized to update this user');
-    }
-    const existingUsers = await this.db.select().from(adminUsers).where(eq(adminUsers.id, id)).limit(1);
-
-    if (existingUsers.length === 0) {
-      throw new NotFoundException(`User with ID ${id} not found`);
-    }
-
-    const [updatedUser] = await this.db
-      .update(adminUsers)
+    const [updatedUser] = await this.db.update(adminUsers)
       .set({
         ...updateUserDto,
         updatedAt: new Date(),
@@ -123,15 +97,5 @@ export class UsersService {
     await this.db.delete(adminUsers).where(eq(adminUsers.id, id));
 
     return { message: `User with ID ${id} removed successfully` };
-  }
-
-  async getProfile(requestUser: any) {
-    const existingUsers = await this.db.select().from(adminUsers).where(eq(adminUsers.id, requestUser.sub)).limit(1);
-
-    if (existingUsers.length === 0) {
-      throw new NotFoundException(`User with ID ${requestUser.sub} not found`);
-    }
-
-    return existingUsers[0];
   }
 }

@@ -48,15 +48,14 @@ async function bootstrap() {
 
   // Swagger Documentation
   const config = new DocumentBuilder()
-    .setTitle('AI Query Platform - Admin Backend')
-    .setDescription('Multi-tenant Enterprise AI Query Platform Admin API')
+    .setTitle('AI Agent Platform - Admin Backend')
+    .setDescription('Multi-tenant Enterprise AI Agent Platform Admin API')
     .setVersion('1.0')
     .addBearerAuth()
     .addTag('auth', 'Authentication endpoints')
     .addTag('agents', 'Agent management')
     .addTag('schema', 'Schema management')
     .addTag('embeddings', 'Embedding operations')
-    .addTag('sensitivity', 'Sensitivity rules')
     .addTag('audit', 'Audit logs')
     .build();
 

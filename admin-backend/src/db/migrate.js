@@ -4,7 +4,7 @@ const postgres = require('postgres');
 require('dotenv').config();
 
 async function runMigrations() {
-    const connectionString = process.env.DATABASE_URL || 'postgresql://postgres:postgres@postgres:5432/ai_query_platform';
+    const connectionString = process.env.DATABASE_URL || 'postgresql://postgres:postgres@postgres:5435/ai_agent_platform';
 
     console.log('🔄 Running database migrations...');
 

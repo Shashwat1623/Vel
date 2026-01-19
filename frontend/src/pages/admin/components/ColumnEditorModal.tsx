@@ -9,16 +9,13 @@ interface ColumnEditorModalProps {
 }
 
 export default function ColumnEditorModal({ column, onClose, onSave, isSaving }: ColumnEditorModalProps) {
-    const [activeTab, setActiveTab] = useState<'description' | 'settings' | 'sensitivity'>('description')
+    const [activeTab, setActiveTab] = useState<'description' | 'settings'>('description')
     const [formData, setFormData] = useState({
         adminDescription: column.adminDescription || '',
         semanticHints: column.semanticHints || '',
         customPrompt: column.customPrompt || '',
         isVisible: column.isVisible ?? true,
         isQueryable: column.isQueryable ?? true,
-        isSensitive: column.isSensitive ?? false,
-        sensitivityOverride: column.sensitivityOverride || null,
-        maskingStrategyOverride: column.maskingStrategyOverride || null,
     })
 
     const handleSubmit = () => {
@@ -46,7 +43,6 @@ export default function ColumnEditorModal({ column, onClose, onSave, isSaving }:
                     {[
                         { id: 'description', label: 'Description' },
                         { id: 'settings', label: 'Settings' },
-                        { id: 'sensitivity', label: 'Sensitivity' },
                     ].map((tab) => (
                         <button
                             key={tab.id}
@@ -93,7 +89,7 @@ export default function ColumnEditorModal({ column, onClose, onSave, isSaving }:
                                     onChange={(e) => setFormData({ ...formData, adminDescription: e.target.value })}
                                     className="input text-sm w-full"
                                     rows={4}
-                                    placeholder="Add context for AI query generation (e.g., 'Revenue in USD cents, divide by 100 for dollars')"
+                                    placeholder="Add context for AI generation (e.g., 'Revenue in USD cents, divide by 100 for dollars')"
                                 />
                                 <p className="text-xs text-slate-500 mt-1">
                                     💡 Combined with DB comment and passed to AI for better query generation
@@ -171,72 +167,6 @@ export default function ColumnEditorModal({ column, onClose, onSave, isSaving }:
                                     </div>
                                 </label>
                             </div>
-                        </div>
-                    )}
-
-                    {activeTab === 'sensitivity' && (
-                        <div className="space-y-4">
-                            <h3 className="font-medium text-slate-700 dark:text-slate-300">Data Sensitivity Settings</h3>
-
-                            <label className="flex items-center gap-3 p-3 border rounded hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer">
-                                <input
-                                    type="checkbox"
-                                    checked={formData.isSensitive}
-                                    onChange={(e) => setFormData({ ...formData, isSensitive: e.target.checked })}
-                                    className="rounded"
-                                />
-                                <div>
-                                    <div className="font-medium text-sm">Mark as Sensitive</div>
-                                    <div className="text-xs text-slate-500">
-                                        Flag this column as containing sensitive data
-                                    </div>
-                                </div>
-                            </label>
-
-                            {formData.isSensitive && (
-                                <>
-                                    <div>
-                                        <label className="text-sm font-medium text-slate-700 dark:text-slate-300 block mb-2">
-                                            Sensitivity Level Override
-                                        </label>
-                                        <select
-                                            value={formData.sensitivityOverride || ''}
-                                            onChange={(e) => setFormData({ ...formData, sensitivityOverride: e.target.value || null })}
-                                            className="input text-sm w-full"
-                                        >
-                                            <option value="">Use Global Rules</option>
-                                            <option value="low">Low</option>
-                                            <option value="medium">Medium</option>
-                                            <option value="high">High</option>
-                                            <option value="critical">Critical</option>
-                                        </select>
-                                        <p className="text-xs text-slate-500 mt-1">
-                                            Override global sensitivity rules for this specific column
-                                        </p>
-                                    </div>
-
-                                    <div>
-                                        <label className="text-sm font-medium text-slate-700 dark:text-slate-300 block mb-2">
-                                            Masking Strategy Override
-                                        </label>
-                                        <select
-                                            value={formData.maskingStrategyOverride || ''}
-                                            onChange={(e) => setFormData({ ...formData, maskingStrategyOverride: e.target.value || null })}
-                                            className="input text-sm w-full"
-                                        >
-                                            <option value="">Use Global Rules</option>
-                                            <option value="full">Full (***REDACTED***)</option>
-                                            <option value="partial">Partial (ab***@example.com)</option>
-                                            <option value="hash">Hash (HASH:a1b2c3...)</option>
-                                            <option value="redact">Redact ([REDACTED])</option>
-                                            <option value="tokenize">Tokenize (TOK_abc123)</option>
-                                        </select>
-                                        <p className="text-xs text-slate-500 mt-1">
-                                            Override global masking strategy for this specific column
-                                        </p>
-                                    </div>
-                                </>
-                            )}
                         </div>
                     )}
 

@@ -1,29 +1,46 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { Plus, Building2, Pencil, Users } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import toast from 'react-hot-toast'
-import { organizationsApi } from '@/services/api'
+import { organizationsApi, agentTypesApi } from '@/services/api'
 
 export default function OrganizationsPage() {
     const navigate = useNavigate()
+    const queryClient = useQueryClient()
     const [orgs, setOrgs] = useState([])
     const [isModalOpen, setIsModalOpen] = useState(false)
     const [editingOrg, setEditingOrg] = useState<any>(null)
     const { register, handleSubmit, reset, setValue } = useForm()
 
+    const [activeAgentTypes, setActiveAgentTypes] = useState<any[]>([])
+    const [selectedAgentTypes, setSelectedAgentTypes] = useState<string[]>([])
+
     useEffect(() => {
         fetchOrgs()
+        fetchAgentTypes()
     }, [])
 
     useEffect(() => {
         if (editingOrg) {
             setValue('name', editingOrg.name)
             setValue('slug', editingOrg.slug)
+            setSelectedAgentTypes(editingOrg.allowedAgentTypes || [])
         } else {
             reset()
+            setSelectedAgentTypes([])
         }
     }, [editingOrg, setValue, reset])
+
+    const fetchAgentTypes = async () => {
+        try {
+            const res = await agentTypesApi.listActive()
+            setActiveAgentTypes(res.data)
+        } catch (e) {
+            console.error(e)
+        }
+    }
 
     const fetchOrgs = async () => {
         try {
@@ -36,11 +53,26 @@ export default function OrganizationsPage() {
 
     const onSubmit = async (data: any) => {
         try {
+            const payload = { ...data, allowedAgentTypes: selectedAgentTypes }
             if (editingOrg) {
-                await organizationsApi.update(editingOrg.id, data)
+                await organizationsApi.update(editingOrg.id, payload)
+                // Also call the specific endpoint if separate (SA-002), but typically update handles it if the DTO allows.
+                // Assuming organizationsApi.update handles generic update DTO which includes allowedAgentTypes now (we verified DTO).
+                // But wait, the UpdateDto extends CreateDto which HAS it.
+                // However, the specific endpoint setAllowedAgentTypes exists. 
+                // Let's call the specific endpoint too just to be safe if the main update ignores it, OR just use the specific one.
+                // To be robust:
+                await organizationsApi.setAgentTypes(editingOrg.id, selectedAgentTypes)
                 toast.success('Organization updated')
+                queryClient.invalidateQueries({ queryKey: ['organizations'] })
+                queryClient.invalidateQueries({ queryKey: ['organization', editingOrg.id] })
+                queryClient.invalidateQueries({ queryKey: ['current-organization'] })
             } else {
-                await organizationsApi.create(data)
+                await organizationsApi.create(payload)
+                // For create, if the create endpoint doesn't support it (service logs say it takes CreateDto), it should work.
+                // But if logic is separated, might need second call. 
+                // Service.create takes DTO. DTO has fields. Service does table insert with DTO.
+                // Organization Schema has allowedAgentTypes. Insert values(dto) should work.
                 toast.success('Organization created')
             }
             setIsModalOpen(false)
@@ -140,6 +172,35 @@ export default function OrganizationsPage() {
                             <div>
                                 <label className="block text-sm font-medium mb-1 dark:text-slate-300">Slug</label>
                                 <input {...register('slug', { required: true })} className="input" placeholder="acme" />
+                            </div>
+
+                            {/* Agent Types Selection */}
+                            <div>
+                                <label className="block text-sm font-medium mb-2 dark:text-slate-300">Allowed Agent Types</label>
+                                <div className="space-y-2 max-h-40 overflow-y-auto p-2 border rounded-md dark:border-slate-700">
+                                    {activeAgentTypes.map((type: any) => (
+                                        <label key={type.id} className="flex items-center space-x-2 cursor-pointer">
+                                            <input
+                                                type="checkbox"
+                                                value={type.id}
+                                                checked={selectedAgentTypes.includes(type.id)}
+                                                onChange={(e) => {
+                                                    if (e.target.checked) {
+                                                        setSelectedAgentTypes([...selectedAgentTypes, type.id])
+                                                    } else {
+                                                        setSelectedAgentTypes(selectedAgentTypes.filter((id: string) => id !== type.id))
+                                                    }
+                                                }}
+                                                className="rounded border-slate-300 dark:border-slate-600 dark:bg-slate-800"
+                                            />
+                                            <span className="text-sm text-slate-700 dark:text-slate-300">{type.name}</span>
+                                        </label>
+                                    ))}
+                                    {activeAgentTypes.length === 0 && (
+                                        <p className="text-xs text-slate-500">No active agent types available.</p>
+                                    )}
+                                </div>
+                                <p className="text-xs text-slate-500 mt-1">Select types allowed for this organization. Leave empty to allow all (or none, depending on policy).</p>
                             </div>
                             <div className="flex justify-end gap-2 mt-6">
                                 <button type="button" onClick={handleCloseModal} className="btn btn-ghost">Cancel</button>

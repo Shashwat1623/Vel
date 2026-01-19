@@ -9,17 +9,13 @@ import {
   Query,
   UseGuards,
   Request,
-  HttpCode,
-  HttpStatus,
-  ParseUUIDPipe,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { AgentsService } from './agents.service';
 import { CreateAgentDto } from './dto/create-agent.dto';
 import { UpdateAgentDto } from './dto/update-agent.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
-import { Roles } from '../auth/decorators/roles.decorator';
 
 @ApiTags('agents')
 @Controller('agents')
@@ -96,35 +92,6 @@ export class AgentsController {
   @ApiOperation({ summary: 'Delete agent' })
   async remove(@Param('id') id: string, @Request() req: any) {
     return this.agentsService.remove(id, req.user.sub, req.user.organizationId);
-  }
-
-  @Get(':id/config')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
-  @ApiOperation({ summary: 'Get agent configuration' })
-  async getConfig(@Param('id') id: string, @Request() req: any) {
-    // Ensure agent belongs to org
-    await this.agentsService.findOne(id, req.user.organizationId);
-    return this.agentsService.getConfig(id);
-  }
-
-  @Get(':id/connection-details')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('super_admin')
-  @ApiBearerAuth()
-  @ApiOperation({ summary: 'Get agent connection details (internal use)' })
-  async getConnectionDetails(@Param('id') id: string) {
-    return this.agentsService.getConnectionDetails(id);
-  }
-
-  @Get(':id/enriched-metadata')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
-  @ApiOperation({ summary: 'Get enriched schema metadata' })
-  async getEnrichedMetadata(@Param('id') id: string, @Request() req: any) {
-    // Ensure agent belongs to org
-    await this.agentsService.findOne(id, req.user.organizationId);
-    return this.agentsService.getEnrichedMetadata(id);
   }
 
   @Post(':id/update-last-used')

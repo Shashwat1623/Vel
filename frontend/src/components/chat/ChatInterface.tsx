@@ -520,11 +520,10 @@ export function ChatInterface({
 
   return (
     <div
-      // className={clsx('flex overflow-hidden rounded-xl border dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm',isEmbedded ? 'h-full min-h-0 w-full' : 'h-full')}
-      className={clsx('flex overflow-hidden rounded-xl border dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm', 'h-full min-h-0 w-full' )} 
+      className={clsx('flex overflow-hidden rounded-xl border dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm', mode === 'embed' ? 'h-full min-h-0 w-full' : 'h-full')}
       style={{
         backgroundColor: customization?.backgroundColor || undefined,
-        ['--primary-custom' as any]: customization?.primaryColor || '#2563eb',
+        ['--primary-custom' as any]: customization?.primaryColor || '#2563eb', // Default to primary-600
         ['--primary-custom-hover' as any]: customization?.primaryColor ? `${customization.primaryColor}ee` : '#1d4ed8',
       }}
     >
